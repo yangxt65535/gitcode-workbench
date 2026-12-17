@@ -72,6 +72,7 @@ lib/{module}/gitcode*Repository.ts  → 列表分页与 meta 拉取（Issues、P
 3. **401 统一处理**：捕获 `GitCodeHttpError` 且 `status === 401` → `clearSession()` + 用户可读错误。
 4. **meta 与列表分离加载**（Repos）：分支 meta 就绪后再拉 commit；分支切换时重置 page 与 pending scroll。
 5. **避免 effect 循环**：默认分支与 state 初值相同时，用 `metaReadyKey` state（非 ref）触发 commit 加载。
+6. **确认即刷新**：`commitRepo` / `commitOrg` 每次点击都会递增 `confirmEpoch`（即使 org/repo 未变）。Issue/PR 的 `queryKey` 含该值，因此顶栏「确认」会重拉列表。
 
 ## GitCode API 层
 

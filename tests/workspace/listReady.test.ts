@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  confirmedRepoListQueryKey,
   isConfirmedRepoListReady,
   repoDraftFromWorkspace,
 } from "@/lib/workspace/listReady";
@@ -43,5 +44,33 @@ describe("repoDraftFromWorkspace", () => {
 
   it("keeps the confirmed repo after this-session confirm", () => {
     expect(repoDraftFromWorkspace("e2e-auto-test", true)).toBe("e2e-auto-test");
+  });
+});
+
+describe("confirmedRepoListQueryKey", () => {
+  const extra = { state: "open" };
+
+  it("is null until this-session confirm", () => {
+    expect(
+      confirmedRepoListQueryKey({
+        org: "openFuyao",
+        repo: "e2e-auto-test",
+        repoConfirmed: false,
+        confirmEpoch: 1,
+        extra,
+      }),
+    ).toBeNull();
+  });
+
+  it("changes when the same org/repo is confirmed again", () => {
+    const base = {
+      org: "openFuyao",
+      repo: "e2e-auto-test",
+      repoConfirmed: true as const,
+      extra,
+    };
+    expect(
+      confirmedRepoListQueryKey({ ...base, confirmEpoch: 1 }),
+    ).not.toBe(confirmedRepoListQueryKey({ ...base, confirmEpoch: 2 }));
   });
 });
