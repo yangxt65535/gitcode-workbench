@@ -6,9 +6,12 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
+import { applyOrgCommit, applyRepoCommit } from "./commitState";
+import { rememberOrg, rememberRepo } from "./inputHistory";
 import { readWorkspace, writeWorkspace } from "./storage";
 
 type WorkspaceContextValue = {
@@ -19,6 +22,11 @@ type WorkspaceContextValue = {
    * Restoring localStorage must not auto-fetch Issue/PR lists.
    */
   repoConfirmed: boolean;
+  /**
+   * Increments on every commitOrg/commitRepo click, including no-op value
+   * confirms, so Issue/PR lists can reload.
+   */
+  confirmEpoch: number;
   commitRepo: (next: { org: string; repo: string }) => void;
   /** Update org only; keep existing repo so other modules are undisturbed. */
   commitOrg: (org: string) => void;
@@ -30,6 +38,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [org, setOrgState] = useState("");
   const [repo, setRepoState] = useState("");
   const [repoConfirmed, setRepoConfirmed] = useState(false);
+  const [confirmEpoch, setConfirmEpoch] = useState(0);
+  const stateRef = useRef({ org, repo, repoConfirmed, confirmEpoch });
+  stateRef.current = { org, repo, repoConfirmed, confirmEpoch };
 
   useEffect(() => {
     const stored = readWorkspace();
@@ -38,22 +49,34 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const commitRepo = useCallback((next: { org: string; repo: string }) => {
-    const trimmed = { org: next.org.trim(), repo: next.repo.trim() };
-    writeWorkspace(trimmed);
-    setOrgState(trimmed.org);
-    setRepoState(trimmed.repo);
-    setRepoConfirmed(true);
+    const committed = applyRepoCommit(stateRef.current, next);
+    writeWorkspace({ org: committed.org, repo: committed.repo });
+    rememberOrg(committed.org);
+    rememberRepo(committed.repo);
+    setOrgState(committed.org);
+    setRepoState(committed.repo);
+    setRepoConfirmed(committed.repoConfirmed);
+    setConfirmEpoch(committed.confirmEpoch);
   }, []);
 
   const commitOrg = useCallback((nextOrg: string) => {
-    const trimmed = { org: nextOrg.trim(), repo };
-    writeWorkspace(trimmed);
-    setOrgState(trimmed.org);
-  }, [repo]);
+    const committed = applyOrgCommit(stateRef.current, nextOrg);
+    writeWorkspace({ org: committed.org, repo: committed.repo });
+    rememberOrg(committed.org);
+    setOrgState(committed.org);
+    setConfirmEpoch(committed.confirmEpoch);
+  }, []);
 
   const value = useMemo(
-    () => ({ org, repo, repoConfirmed, commitRepo, commitOrg }),
-    [org, repo, repoConfirmed, commitRepo, commitOrg],
+    () => ({
+      org,
+      repo,
+      repoConfirmed,
+      confirmEpoch,
+      commitRepo,
+      commitOrg,
+    }),
+    [org, repo, repoConfirmed, confirmEpoch, commitRepo, commitOrg],
   );
 
   return (

@@ -2,7 +2,8 @@
 
 import { useEffect, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/Button";
-import { TextInput } from "@/components/ui/TextInput";
+import { HistoryInput } from "@/components/ui/HistoryInput";
+import { rememberRepo } from "@/lib/workspace/inputHistory";
 import { useWorkspace } from "@/lib/workspace/WorkspaceContext";
 import styles from "./OrgConfirmBar.module.css";
 
@@ -32,6 +33,7 @@ export function OrgConfirmBar({
 
   function confirm() {
     commitOrg(draftOrg);
+    rememberRepo(draftRepo);
     onConfirmRepo(draftRepo.trim());
   }
 
@@ -47,23 +49,29 @@ export function OrgConfirmBar({
   return (
     <div className={styles.bar}>
       <div className={styles.fields}>
-        <TextInput
+        <HistoryInput
           value={draftOrg}
           onChange={(e: ChangeEvent<HTMLInputElement>) =>
             setDraftOrg(e.target.value)
           }
+          onPick={setDraftOrg}
           onKeyDown={handleKeyDown}
           placeholder="组织"
           aria-label="组织"
+          disabled={disabled}
+          historyKind="org"
         />
-        <TextInput
+        <HistoryInput
           value={draftRepo}
           onChange={(e: ChangeEvent<HTMLInputElement>) =>
             setDraftRepo(e.target.value)
           }
+          onPick={setDraftRepo}
           onKeyDown={handleKeyDown}
           placeholder="仓库（空=全部）"
           aria-label="仓库"
+          disabled={disabled}
+          historyKind="repo"
         />
       </div>
       <Button

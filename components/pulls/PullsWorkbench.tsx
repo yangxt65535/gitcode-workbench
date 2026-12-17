@@ -9,7 +9,10 @@ import { GitCodeHttpError } from "@/lib/gitcode/client";
 import { useProgressiveStreams } from "@/lib/dashboard/useProgressiveStreams";
 import { GitCodePullRepository } from "@/lib/pulls/gitcodePullRepository";
 import { LIST_MAX_PAGES, type Pull, type PullMeta } from "@/lib/pulls/types";
-import { isConfirmedRepoListReady } from "@/lib/workspace/listReady";
+import {
+  confirmedRepoListQueryKey,
+  isConfirmedRepoListReady,
+} from "@/lib/workspace/listReady";
 import { useWorkspace } from "@/lib/workspace/WorkspaceContext";
 import { RepoConfirmBar } from "@/components/issues/RepoConfirmBar";
 import {
@@ -24,7 +27,7 @@ import styles from "@/components/workbench/WorkbenchLayout.module.css";
 const PER_PAGE = 20;
 
 export function PullsWorkbench() {
-  const { org, repo, repoConfirmed } = useWorkspace();
+  const { org, repo, repoConfirmed, confirmEpoch } = useWorkspace();
   const { token, ready: authReady, clearSession } = useAuth();
   const workspaceKey = `${org.trim()}\0${repo.trim()}`;
   const ready = isConfirmedRepoListReady({ org, repo, repoConfirmed });
@@ -36,6 +39,7 @@ export function PullsWorkbench() {
   const [error, setError] = useState<string | null>(null);
   const [selectedNumber, setSelectedNumber] = useState<number | null>(null);
   const [boundWorkspace, setBoundWorkspace] = useState(workspaceKey);
+  const [boundEpoch, setBoundEpoch] = useState(confirmEpoch);
   const [metaReloadToken, setMetaReloadToken] = useState(0);
   const metaWorkspaceRef = useRef<string | null>(null);
 
@@ -47,6 +51,13 @@ export function PullsWorkbench() {
     setMeta(null);
     setError(null);
     metaWorkspaceRef.current = null;
+  }
+
+  if (boundEpoch !== confirmEpoch) {
+    setBoundEpoch(confirmEpoch);
+    setPage(1);
+    metaWorkspaceRef.current = null;
+    setMetaReloadToken((t) => t + 1);
   }
 
   const listQuery = useMemo(
@@ -66,7 +77,15 @@ export function PullsWorkbench() {
   );
 
   const stream = useProgressiveStreams<Pull>({
-    queryKey: ready && authed ? JSON.stringify([workspaceKey, filters]) : null,
+    queryKey: authed
+      ? confirmedRepoListQueryKey({
+          org,
+          repo,
+          repoConfirmed,
+          confirmEpoch,
+          extra: filters,
+        })
+      : null,
     enabled: authReady && authed && ready,
     streams: ["pulls"],
     serverPerPage: PER_PAGE,

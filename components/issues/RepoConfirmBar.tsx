@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/Button";
-import { TextInput } from "@/components/ui/TextInput";
+import { HistoryInput } from "@/components/ui/HistoryInput";
 import { useWorkspace } from "@/lib/workspace/WorkspaceContext";
 import { repoDraftFromWorkspace } from "@/lib/workspace/listReady";
 import styles from "./RepoConfirmBar.module.css";
@@ -47,23 +47,29 @@ export function RepoConfirmBar({
   return (
     <div className={styles.bar}>
       <div className={styles.fields}>
-        <TextInput
+        <HistoryInput
           value={draftOrg}
           onChange={(e: ChangeEvent<HTMLInputElement>) =>
             setDraftOrg(e.target.value)
           }
+          onPick={setDraftOrg}
           onKeyDown={handleKeyDown}
           placeholder="组织"
           aria-label="组织"
+          disabled={disabled}
+          historyKind="org"
         />
-        <TextInput
+        <HistoryInput
           value={draftRepo}
           onChange={(e: ChangeEvent<HTMLInputElement>) =>
             setDraftRepo(e.target.value)
           }
+          onPick={setDraftRepo}
           onKeyDown={handleKeyDown}
           placeholder="仓库"
           aria-label="仓库"
+          disabled={disabled}
+          historyKind="repo"
         />
       </div>
       <Button
