@@ -17,6 +17,7 @@ export interface Pull {
   user: PullUser;
   assignees: PullUser[];
   testers: PullUser[];
+  reviewers: PullUser[];
   head_ref: string;
   base_ref: string;
   draft: boolean;

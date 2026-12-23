@@ -24,6 +24,10 @@ export type GitCodePullItemRaw = {
   user?: RawUser;
   assignees?: RawUser[];
   testers?: RawUser[];
+  approval_reviewers?: RawUser[];
+  reviewers?: RawUser[];
+  requested_reviewers?: RawUser[];
+  merge_request_reviewer_list?: RawUser[];
   head?: RawBranch;
   base?: RawBranch;
   source_branch?: string;
@@ -77,6 +81,27 @@ function mapMilestone(raw: RawMilestone): {
   return { title, number };
 }
 
+function mapUsers(raw: RawUser[] | undefined): PullUser[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map(mapUser).filter((u): u is PullUser => u != null);
+}
+
+function mapReviewers(raw: GitCodePullItemRaw): PullUser[] {
+  const seen = new Set<string>();
+  const out: PullUser[] = [];
+  for (const user of [
+    ...mapUsers(raw.approval_reviewers),
+    ...mapUsers(raw.reviewers),
+    ...mapUsers(raw.requested_reviewers),
+    ...mapUsers(raw.merge_request_reviewer_list),
+  ]) {
+    if (seen.has(user.login)) continue;
+    seen.add(user.login);
+    out.push(user);
+  }
+  return out;
+}
+
 function mapRef(branch: RawBranch, fallback?: string): string {
   const ref = branch?.ref?.trim() || branch?.label?.trim();
   if (ref) return ref;
@@ -103,12 +128,9 @@ export function mapGitCodePullItem(
   if (number == null) return null;
 
   const user = mapUser(raw.user) ?? { login: "unknown" };
-  const assignees = Array.isArray(raw.assignees)
-    ? raw.assignees.map(mapUser).filter((u): u is PullUser => u != null)
-    : [];
-  const testers = Array.isArray(raw.testers)
-    ? raw.testers.map(mapUser).filter((u): u is PullUser => u != null)
-    : [];
+  const assignees = mapUsers(raw.assignees);
+  const testers = mapUsers(raw.testers);
+  const reviewers = mapReviewers(raw);
   const milestone = mapMilestone(raw.milestone);
 
   const apiUrl =
@@ -134,6 +156,7 @@ export function mapGitCodePullItem(
     user,
     assignees,
     testers,
+    reviewers,
     head_ref: mapRef(raw.head, raw.source_branch),
     base_ref: mapRef(raw.base, raw.target_branch),
     draft: Boolean(raw.draft),

@@ -9,11 +9,16 @@ import { useAuth } from "@/lib/auth/AuthContext";
 import { GitCodeHttpError } from "@/lib/gitcode/client";
 import { fetchPullDetail } from "@/lib/gitcode/fetchPullDetail";
 import {
+  fetchPullRelatedIssues,
+  type RelatedIssueLink,
+} from "@/lib/gitcode/fetchPullRelatedIssues";
+import {
   buildPullUrl,
   canNavigate,
   neighbor,
   parseJumpNumber,
 } from "@/lib/issues/detailNav";
+import { formatPullInfo, relatedIssueWebUrls } from "@/lib/pulls/copyPullInfo";
 import type { Pull, PullComment } from "@/lib/pulls/types";
 import styles from "./PullDetailPanel.module.css";
 import { formatTime } from "@/lib/shared/formatTime";
@@ -44,19 +49,29 @@ export function PullDetailPanel({
   );
   const [detail, setDetail] = useState<Pull | null>(null);
   const [comments, setComments] = useState<PullComment[]>([]);
+  const [relatedIssues, setRelatedIssues] = useState<RelatedIssueLink[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  const [copied, setCopied] = useState(false);
   const nav = canNavigate(numbers, selectedNumber);
 
   useEffect(() => {
     setJumpRaw(selectedNumber != null ? String(selectedNumber) : "");
+    setCopied(false);
   }, [selectedNumber]);
+
+  useEffect(() => {
+    if (!copied) return;
+    const id = window.setTimeout(() => setCopied(false), 2000);
+    return () => window.clearTimeout(id);
+  }, [copied]);
 
   useEffect(() => {
     if (selectedNumber == null || !org || !repo || !token) {
       setDetail(null);
       setComments([]);
+      setRelatedIssues([]);
       setError(null);
       setLoading(false);
       return;
@@ -67,15 +82,30 @@ export function PullDetailPanel({
       setLoading(true);
       setError(null);
       try {
-        const data = await fetchPullDetail({
-          token: token!,
-          org,
-          repo,
-          number: selectedNumber!,
-          signal: ac.signal,
-        });
+        const [data, links] = await Promise.all([
+          fetchPullDetail({
+            token: token!,
+            org,
+            repo,
+            number: selectedNumber!,
+            signal: ac.signal,
+          }),
+          fetchPullRelatedIssues({
+            token: token!,
+            org,
+            repo,
+            number: selectedNumber!,
+            signal: ac.signal,
+          }).catch((err: unknown) => {
+            if (err instanceof GitCodeHttpError && err.status === 401) {
+              throw err;
+            }
+            return [] as RelatedIssueLink[];
+          }),
+        ]);
         setDetail(data.pull);
         setComments(data.comments);
+        setRelatedIssues(links);
       } catch (err) {
         if (ac.signal.aborted) return;
         if (err instanceof GitCodeHttpError && err.status === 401) {
@@ -86,6 +116,7 @@ export function PullDetailPanel({
         }
         setDetail(null);
         setComments([]);
+        setRelatedIssues([]);
       } finally {
         if (!ac.signal.aborted) setLoading(false);
       }
@@ -114,6 +145,31 @@ export function PullDetailPanel({
     if (e.key === "Enter") jump();
   }
 
+  async function copyPullInfo() {
+    if (!detail) return;
+    const text = formatPullInfo({
+      org,
+      repo,
+      title: detail.title,
+      author: detail.user.login,
+      baseRef: detail.base_ref,
+      number: detail.number,
+      relatedIssueUrls: relatedIssueWebUrls(
+        org,
+        repo,
+        relatedIssues,
+        detail.body,
+      ),
+      reviewers: detail.reviewers.map((r) => r.login),
+    });
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  }
+
   const mergedLabel = detail?.merged_at ? "是" : "否";
 
   return (
@@ -132,6 +188,13 @@ export function PullDetailPanel({
             onClick={() => setReloadToken((t) => t + 1)}
           >
             刷新
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={selectedNumber == null || loading || !detail || !org || !repo}
+            onClick={() => void copyPullInfo()}
+          >
+            {copied ? "已复制" : "复制PR信息"}
           </Button>
         </div>
         <div className={styles.jump}>

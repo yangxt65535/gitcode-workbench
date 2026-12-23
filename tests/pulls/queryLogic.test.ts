@@ -13,6 +13,7 @@ function samplePull(partial: Partial<Pull> = {}): Pull {
     user: { login: "alice" },
     assignees: [],
     testers: [],
+    reviewers: [],
     head_ref: "feat",
     base_ref: "main",
     draft: false,
