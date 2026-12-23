@@ -35,6 +35,7 @@ describe("mapGitCodePullItem", () => {
       user: { login: "alice" },
       assignees: [{ login: "bob" }],
       testers: [{ login: "carol" }],
+      reviewers: [],
       head_ref: "feature/pulls",
       base_ref: "main",
       draft: false,
@@ -60,5 +61,20 @@ describe("mapGitCodePullItem", () => {
 
   it("returns null without number", () => {
     expect(mapGitCodePullItem({ title: "x" })).toBeNull();
+  });
+
+  it("maps approval_reviewers as reviewers", () => {
+    const pull = mapGitCodePullItem({
+      number: 5,
+      title: "review",
+      state: "open",
+      approval_reviewers: [{ login: "dana" }, { login: "erin" }, { login: "" }],
+    });
+    expect(pull?.reviewers).toEqual([{ login: "dana" }, { login: "erin" }]);
+  });
+
+  it("defaults reviewers to empty", () => {
+    const pull = mapGitCodePullItem({ number: 6, title: "x", state: "open" });
+    expect(pull?.reviewers).toEqual([]);
   });
 });
